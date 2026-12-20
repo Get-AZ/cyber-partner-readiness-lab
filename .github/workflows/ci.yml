@@ -1,0 +1,23 @@
+name: Readiness Lab CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Run security and gating unit tests
+        run: pytest -v
+      - name: Run offline dry-run readiness check
+        run: python -m triage_lab.cli --dataset data/held_out_eval_alerts.jsonl --dry-run --run-label ci-dry-run

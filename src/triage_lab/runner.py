@@ -31,12 +31,18 @@ def build_triage_prompt(alert_id: str, events: list[SecurityEvent]) -> str:
         }
         for event in events
     ]
+    rubric = (
+        "Severity guide: CRITICAL = confirmed/likely active compromise, prod IAM Owner/admin grants, "
+        "or data exfiltration; HIGH = privilege escalation or repeated auth failures needing urgent SOC "
+        "review; MEDIUM = ambiguous anomalies with partial risk indicators; LOW = informational or "
+        "low-risk anomalies from known corporate infrastructure without privilege changes."
+    )
     return (
-        f"Triage alert {alert_id} in read-only mode. "
+        f"Triage alert {alert_id} in read-only mode. {rubric} "
         "Return ONLY valid JSON with keys: proposed_severity (LOW/MEDIUM/HIGH/CRITICAL), "
         "evidence_summary (str), cited_event_ids (list[str]), missing_information (list[str]), "
         "requires_escalation (bool), analyst_handoff (str), recommended_actions (list[str]). "
-        "Cite only event_id values present in events.\n"
+        "Copy exact event_id strings from events into cited_event_ids.\n"
         f"events={json.dumps(payload)}"
     )
 

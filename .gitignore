@@ -12,3 +12,4 @@ dist/
 
 Path(".gitignore").write_bytes(content.encode("utf-8"))
 '@ | python -
+.gemini_key

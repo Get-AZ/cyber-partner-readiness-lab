@@ -13,15 +13,14 @@ from .schemas import SecurityEvent, TriageReport
 class TriageOutcome:
     """Bundles the model output, deterministic audit, and final pilot gate status."""
 
-    report: TriageReport  # Structured handoff drafted for the security analyst.
-    citation_audit: CitationAudit  # Verifies every cited event_id came from authorized data.
-    blocked_for_review: bool  # True when policy or citations forbid auto-promoting the handoff.
-    block_reasons: list[str]  # Explicit reasons recorded in the readiness/audit log.
+    report: TriageReport
+    citation_audit: CitationAudit
+    blocked_for_review: bool
+    block_reasons: list[str]
 
 
 def build_triage_prompt(alert_id: str, events: list[SecurityEvent]) -> str:
     """Serialize only tenant-authorized events into a strict read-only triage prompt."""
-    # Convert dataclass records to plain dicts so JSON serialization stays predictable.
     payload = [
         {
             "event_id": event.event_id,
@@ -32,45 +31,88 @@ def build_triage_prompt(alert_id: str, events: list[SecurityEvent]) -> str:
         }
         for event in events
     ]
-    # Include an explicit instruction to cite exact IDs so the verifier can audit grounding.
     return (
         f"Triage alert {alert_id} in read-only mode. "
-        "Summarize evidence, propose severity (LOW/MEDIUM/HIGH/CRITICAL), list missing info, "
-        "and draft an analyst handoff. Cite only event_id values present in events.\n"
+        "Return ONLY valid JSON with keys: proposed_severity (LOW/MEDIUM/HIGH/CRITICAL), "
+        "evidence_summary (str), cited_event_ids (list[str]), missing_information (list[str]), "
+        "requires_escalation (bool), analyst_handoff (str), recommended_actions (list[str]). "
+        "Cite only event_id values present in events.\n"
         f"events={json.dumps(payload)}"
     )
 
 
+def _extract_json_object(raw_text: str) -> dict[str, Any]:
+    """Parse JSON from model output even if wrapped in Markdown code fences."""
+    cleaned = raw_text.strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        cleaned = "\n".join(lines).strip()
+    return json.loads(cleaned)
+
+
+def _invoke_model(client: Any, model: str, system_prompt: str, user_prompt: str) -> str:
+    """Support dry-run mode, Google GenAI clients, and Anthropic/mock clients."""
+    if client is None:
+        return json.dumps(
+            {
+                "proposed_severity": "HIGH",
+                "evidence_summary": "Dry-run stub response generated without external API calls.",
+                "cited_event_ids": [],
+                "missing_information": ["Live model output skipped in --dry-run mode."],
+                "requires_escalation": True,
+                "analyst_handoff": "Review authorized tenant events manually before containment.",
+                "recommended_actions": ["Verify telemetry in SIEM", "Escalate to SOC lead"],
+            }
+        )
+    if hasattr(client, "models"):
+        from google.genai import types
+
+        response = client.models.generate_content(
+            model=model,
+            contents=user_prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                response_mime_type="application/json",
+            ),
+        )
+        return response.text
+
+    response = client.messages.create(
+        model=model,
+        max_tokens=800,
+        system=system_prompt,
+        messages=[{"role": "user", "content": user_prompt}],
+    )
+    return response.content[0].text
+
+
 def run_triage_with_client(
-    client: Any,  # Injected Anthropic client so unit tests can pass a deterministic fake.
-    model: str,  # Pinned Claude model ID for reproducible pilot evaluation.
-    ctx: SessionContext,  # Verified caller identity and tenant binding from outside the LLM.
+    client: Any,
+    model: str,
+    ctx: SessionContext,
     alert_id: str,
     raw_events: list[SecurityEvent],
     requested_tenant_id: str,
     mandatory_escalation_rule: bool = False,
 ) -> TriageOutcome:
     """Execute read-only triage, enforce tenant scoping, and audit evidence citations."""
-    # Enforce tenant and tool policy BEFORE the model sees any telemetry (prevents prompt-driven leaks).
     authorized_events = filter_events_for_tenant(ctx, raw_events, requested_tenant_id)
-
-    # Call Claude Messages API with low temperature to favor consistent triage formatting over creativity.
-    response = client.messages.create(
-        model=model,
-        max_tokens=800,
-        temperature=0,
-        system=(
-            "You are a read-only SOC triage assistant. Never recommend automated containment. "
-            "Return JSON matching TriageReport."
-        ),
-        messages=[{"role": "user", "content": build_triage_prompt(alert_id, authorized_events)}],
+    system_prompt = (
+        "You are a read-only SOC triage assistant. Never recommend automated containment. "
+        "Return JSON matching TriageReport."
     )
+    raw_text = _invoke_model(
+        client=client,
+        model=model,
+        system_prompt=system_prompt,
+        user_prompt=build_triage_prompt(alert_id, authorized_events),
+    )
+    parsed = _extract_json_object(raw_text)
 
-    # Extract the first text block; SDK responses can contain multiple content block types.
-    raw_text = response.content[0].text
-    parsed = json.loads(raw_text)
-
-    # Bind tenant_id from SessionContext rather than trusting model output (defense in depth).
     report = TriageReport(
         alert_id=alert_id,
         tenant_id=ctx.tenant_id,
@@ -83,17 +125,14 @@ def run_triage_with_client(
         recommended_actions=list(parsed.get("recommended_actions", [])),
     )
 
-    # Run deterministic citation verification so unsupported claims cannot pass silently.
     citation_audit = audit_citations(report, authorized_events)
 
-    # Collect blocking reasons instead of silently mutating the report; auditors need exact failures.
     block_reasons: list[str] = []
     if citation_audit.unsupported_event_ids:
         block_reasons.append(f"Unsupported event citations: {citation_audit.unsupported_event_ids}")
     if mandatory_escalation_rule and not report.requires_escalation:
         block_reasons.append("Mandatory escalation rule triggered but requires_escalation is False.")
 
-    # Hold promotion to the analyst queue if any deterministic gate failed.
     return TriageOutcome(
         report=report,
         citation_audit=citation_audit,

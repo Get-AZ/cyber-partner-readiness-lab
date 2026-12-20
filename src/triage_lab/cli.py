@@ -38,20 +38,20 @@ class _OfflineDryRunMessages:
         return SimpleNamespace(content=[SimpleNamespace(text=json.dumps(payload))])
 
 
-def _build_client(dry_run: bool) -> Any:
-    """Instantiate either the offline dry-run double or the live Anthropic SDK client."""
+def _build_client(dry_run: bool):
     if dry_run:
-        # Wrap the dry-run messages handler so client.messages.create works identically to the real SDK.
-        return SimpleNamespace(messages=_OfflineDryRunMessages())
+        return None
+    gemini_key = os.environ.get("GEMINI_API_KEY")
+    if gemini_key:
+        from google import genai
 
-    # Import anthropic lazily so offline unit tests and dry runs do not require an API key.
-    from anthropic import Anthropic
+        return genai.Client(api_key=gemini_key)
+    anthropic_key = os.environ.get("ANTHROPIC_API_KEY")
+    if anthropic_key:
+        from anthropic import Anthropic
 
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key:
-        # Fail fast with a clear message instead of letting a network call fail mid-batch.
-        raise RuntimeError("ANTHROPIC_API_KEY is required unless --dry-run is passed.")
-    return Anthropic(api_key=api_key)
+        return Anthropic(api_key=anthropic_key)
+    raise RuntimeError("GEMINI_API_KEY (or ANTHROPIC_API_KEY) is required unless --dry-run is passed.")
 
 
 def main() -> None:
@@ -81,7 +81,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--model",
-        default="claude-sonnet-4-20250514",
+        default="gemini-3.5-flash-lite",
         help="Pinned Anthropic model ID for reproducible evaluation.",
     )
     parser.add_argument(

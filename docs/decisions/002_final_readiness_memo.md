@@ -1,4 +1,4 @@
-# Readiness Decision Memo (dry-run-smoke-test)
+# Readiness Decision Memo (live-held-out-gemini-v1)
 
 ## 1. What the Partner Promised
 Simulated Security Partner proposed a read-only Claude triage assistant with tenant isolation, evidence citations, and human-owned response decisions.
@@ -9,12 +9,12 @@ Simulated Security Partner proposed a read-only Claude triage assistant with ten
 - Missed critical escalations: 0
 - Unnecessary escalations: 0
 - Evidence support rate: 100.0%
-- Severity agreement rate: 100.0%
+- Severity agreement rate: 50.0%
 - Outcomes held for review: 0
 
 ## 3. Why We Held, Conditionally Approved, or Approved
-Decision: **READY** based on pre-registered rubric gates.
+Decision: **CONDITIONAL** based on pre-registered rubric gates.
 
 ## 4. What the Delivery Team Must Do Next
-- Approve limited read-only pilot under analyst-in-the-loop governance.
-- Monitor weekly citation support and escalation metrics during pilot.
+- Limit pilot to a single non-production tenant with mandatory Tier-2 analyst review.
+- Raise evidence support above 90% and severity agreement above 85% before expansion.

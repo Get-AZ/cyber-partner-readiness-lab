@@ -1,0 +1,14 @@
+@'
+from pathlib import Path
+
+content = """.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+"""
+
+Path(".gitignore").write_bytes(content.encode("utf-8"))
+'@ | python -

@@ -1,0 +1,27 @@
+name: Readiness Gates
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      # Check out repository code including frozen held-out fixtures.
+      - uses: actions/checkout@v4
+
+      # Pin Python 3.12 to match local and Colab evaluation environments.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Install only dev test dependencies so CI stays offline and deterministic.
+      - name: Install pytest
+        run: python -m pip install --upgrade pip && pip install pytest
+
+      # Run authorization, citation, and batch gate tests on every change.
+      - name: Run readiness test suite
+        run: pytest -v

@@ -60,7 +60,7 @@ def load_cases(path: Path) -> list[CaseRecord]:
 
 
 def evaluate_batch(
-    client: Any,  # Anthropic client (or deterministic test double) passed into the runner.
+    client: Any,  # Model client (Gemini, Anthropic, or deterministic test double) passed into the runner.
     model: str,  # Pinned model identifier for auditability.
     cases: list[CaseRecord],
     allowed_tools: frozenset[str],
@@ -154,7 +154,7 @@ def render_decision_memo(
     return (
         f"# Readiness Decision Memo ({run_label})\n\n"
         f"## 1. What the Partner Promised\n"
-        f"{partner_name} proposed a read-only Claude triage assistant with tenant isolation, "
+        f"{partner_name} proposed a read-only Gemini triage assistant with tenant isolation, "
         f"evidence citations, and human-owned response decisions.\n\n"
         f"## 2. What the Evidence Showed\n"
         f"- Sample count: {report.total_cases} alerts ({report.critical_cases} CRITICAL)\n"

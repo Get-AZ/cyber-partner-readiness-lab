@@ -20,4 +20,6 @@ jobs:
       - name: Run security and gating unit tests
         run: pytest -v
       - name: Run offline dry-run readiness check
-        run: python -m triage_lab.cli --dataset data/held_out_eval_alerts.jsonl --dry-run --run-label ci-dry-run
+        run: |
+          python -m triage_lab.cli --dataset data/held_out_eval_alerts.jsonl --dry-run --no-write-memo --run-label ci-dry-run
+          git diff --exit-code

@@ -82,12 +82,17 @@ def main() -> None:
     parser.add_argument(
         "--model",
         default="gemini-3.5-flash-lite",
-        help="Pinned Anthropic model ID for reproducible evaluation.",
+        help="Pinned model ID for reproducible evaluation.",
     )
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Use deterministic offline responses instead of calling the Anthropic API.",
+        help="Use deterministic offline responses instead of calling an external model API.",
+    )
+    parser.add_argument(
+        "--no-write-memo",
+        action="store_true",
+        help="Skip writing the readiness memo file (useful for CI and local dry runs).",
     )
     args = parser.parse_args()
 
@@ -128,12 +133,16 @@ def main() -> None:
         report=report,
         next_actions=next_actions,
     )
-    args.output_memo.parent.mkdir(parents=True, exist_ok=True)
-    args.output_memo.write_text(memo_text, encoding="utf-8")
-
     # Print a concise terminal summary so CI logs and local runs show gate status immediately.
     print(f"Run={args.run_label} | Cases={report.total_cases} | Decision={report.decision}")
-    print(f"Memo written to {args.output_memo}")
+    if args.no_write_memo:
+        # Leave tracked decision memos untouched during CI dry runs and local smoke checks.
+        print("Memo write skipped (--no-write-memo)")
+    else:
+        # Ensure the target directory exists before writing the generated decision memo.
+        args.output_memo.parent.mkdir(parents=True, exist_ok=True)
+        args.output_memo.write_text(memo_text, encoding="utf-8")
+        print(f"Memo written to {args.output_memo}")
 
 
 if __name__ == "__main__":

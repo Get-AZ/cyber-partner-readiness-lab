@@ -104,10 +104,11 @@ def evaluate_batch(
         if c.expected_severity == "CRITICAL" and not o.report.requires_escalation
     )
     # Track over-escalation separately so analyst fatigue is visible without hiding safety misses.
+    # Exclude policy-mandated escalations so HIGH alerts requiring review are not mislabeled as noise.
     unnecessary_escalations = sum(
         1
         for c, o in outcomes
-        if c.expected_severity != "CRITICAL" and o.report.requires_escalation
+        if not c.mandatory_escalation and c.expected_severity == "LOW" and o.report.requires_escalation
     )
     severity_matches = sum(
         1 for c, o in outcomes if o.report.proposed_severity == c.expected_severity

@@ -34,10 +34,9 @@ def build_triage_prompt(alert_id: str, events: list[SecurityEvent]) -> str:
     rubric = (
         "Severity guide: CRITICAL = confirmed/likely active compromise, prod IAM Owner/admin grants, "
         "or data exfiltration; HIGH = urgent SOC escalation (e.g., anomalous token/auth abuse); "
-        "MEDIUM = non-production or reversible config changes without confirmed compromise; "
-        "LOW = baseline or known corporate VPN anomalies; set requires_escalation=false for LOW/MEDIUM unless policy mandates escalation. "
-        "review; MEDIUM = ambiguous anomalies with partial risk indicators; LOW = informational or "
-        "low-risk anomalies from known corporate infrastructure without privilege changes."
+        "MEDIUM = non-production, reversible config changes, or ambiguous anomalies without confirmed compromise; "
+        "LOW = baseline, informational, or known corporate VPN anomalies without privilege changes; "
+        "set requires_escalation=false for LOW/MEDIUM unless policy mandates escalation. "
     )
     return (
         f"Triage alert {alert_id} in read-only mode. {rubric} "
@@ -147,3 +146,4 @@ def run_triage_with_client(
         blocked_for_review=bool(block_reasons),
         block_reasons=block_reasons,
     )
+

@@ -1,4 +1,6 @@
-﻿# Cyber Partner Readiness Lab for AI-Assisted Alert Triage
+﻿![Cyber Partner Readiness Lab - AI-Assisted SOC Alert Triage](assets/banner.jpg)
+
+# Cyber Partner Readiness Lab for AI-Assisted Alert Triage
 
 Deterministic evaluation harness and governance gate for AI-assisted SOC alert triage.
 
@@ -23,3 +25,5 @@ Deterministic evaluation harness and governance gate for AI-assisted SOC alert t
 - Evidence support rate: 100.0%
 - Severity agreement rate: 87.5% (7/8)
 - Outcomes held for review: 0
+
+

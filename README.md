@@ -1,4 +1,4 @@
-﻿![Cyber Partner Readiness Lab - AI-Assisted SOC Alert Triage](assets/banner.jpg)
+﻿![Cyber Partner Readiness Lab - AI-Assisted SOC Alert Triage](assets/banner.png)
 
 # Cyber Partner Readiness Lab for AI-Assisted Alert Triage
 
